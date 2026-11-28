@@ -90,22 +90,51 @@ async def upload_document(
     security_status = "QUARANTINED" if is_suspicious else "ACTIVE"
     flags_json = json.dumps(scan_result["triggered_rules"]) if is_suspicious else None
 
-    # 5. Database Record Creation
-    doc = Document(
-        filename=file.filename,
-        stored_filename=unique_filename,
-        file_path=saved_path,
-        file_size=file_size,
-        file_hash=file_hash,
-        mime_type=file.content_type or "application/octet-stream",
-        sensitivity_level=sensitivity_level.upper(),
-        owner_id=current_user.id,
-        status=security_status,
-        security_flags=flags_json,
-    )
-    db.add(doc)
-    db.commit()
-    db.refresh(doc)
+    # 5. Database Record Creation (Deduplication / Update-in-place)
+    existing_doc = db.query(Document).filter(Document.filename == file.filename).first()
+    is_update = existing_doc is not None
+
+    if is_update:
+        # Clean up previous physical file if path changed
+        if os.path.exists(existing_doc.file_path) and os.path.abspath(existing_doc.file_path) != os.path.abspath(saved_path):
+            try:
+                os.remove(existing_doc.file_path)
+            except Exception:
+                pass
+
+        # Purge existing vector embeddings and SQL chunks/permissions
+        vector_store.delete_document_vectors(existing_doc.id)
+        db.query(DocumentChunk).filter(DocumentChunk.document_id == existing_doc.id).delete()
+        db.query(DocumentPermission).filter(DocumentPermission.document_id == existing_doc.id).delete()
+
+        # Update existing document record in place
+        doc = existing_doc
+        doc.stored_filename = unique_filename
+        doc.file_path = saved_path
+        doc.file_size = file_size
+        doc.file_hash = file_hash
+        doc.mime_type = file.content_type or "application/octet-stream"
+        doc.sensitivity_level = sensitivity_level.upper()
+        doc.owner_id = current_user.id
+        doc.status = security_status
+        doc.security_flags = flags_json
+        db.commit()
+    else:
+        doc = Document(
+            filename=file.filename,
+            stored_filename=unique_filename,
+            file_path=saved_path,
+            file_size=file_size,
+            file_hash=file_hash,
+            mime_type=file.content_type or "application/octet-stream",
+            sensitivity_level=sensitivity_level.upper(),
+            owner_id=current_user.id,
+            status=security_status,
+            security_flags=flags_json,
+        )
+        db.add(doc)
+        db.commit()
+        db.refresh(doc)
 
     # 6. Assign Default Document Permissions
     # Admins always have access
@@ -152,22 +181,24 @@ async def upload_document(
         vector_store.add_chunks(chroma_chunks)
 
         # Audit log
+        action_name = "DOCUMENT_UPDATED_ACTIVE" if is_update else "DOCUMENT_UPLOAD_ACTIVE"
         audit = AuditLog(
             user_id=current_user.id,
-            action="DOCUMENT_UPLOAD_ACTIVE",
+            action=action_name,
             resource_type="DOCUMENT",
             resource_id=str(doc.id),
             status="SUCCESS",
             ip_address=client_ip,
-            details_json=json.dumps({"filename": doc.filename, "chunks_indexed": len(chroma_chunks)})
+            details_json=json.dumps({"filename": doc.filename, "chunks_indexed": len(chroma_chunks), "is_update": is_update})
         )
         db.add(audit)
         db.commit()
     else:
         # Document was quarantined!
+        action_name = "DOCUMENT_UPDATED_QUARANTINED" if is_update else "DOCUMENT_QUARANTINED_AT_INGESTION"
         audit = AuditLog(
             user_id=current_user.id,
-            action="DOCUMENT_QUARANTINED_AT_INGESTION",
+            action=action_name,
             resource_type="DOCUMENT",
             resource_id=str(doc.id),
             status="WARNING",
@@ -175,7 +206,8 @@ async def upload_document(
             details_json=json.dumps({
                 "filename": doc.filename,
                 "threat_score": scan_result["threat_score"],
-                "rules": scan_result["triggered_rules"]
+                "rules": scan_result["triggered_rules"],
+                "is_update": is_update
             })
         )
         sec_event = SecurityEvent(

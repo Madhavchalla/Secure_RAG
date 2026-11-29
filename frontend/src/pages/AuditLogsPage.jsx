@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
+import { formatDateTime } from "../utils/formatters";
 import {
   FileSearch,
   Filter,
@@ -146,7 +147,7 @@ export default function AuditLogsPage() {
                         {log.ip_address}
                       </td>
                       <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
-                        {new Date(log.created_at).toLocaleString()}
+                        {formatDateTime(log.created_at)}
                       </td>
                       <td>
                         {log.details_json && (
@@ -194,7 +195,7 @@ export default function AuditLogsPage() {
                     <td style={{ fontWeight: 600, fontSize: "0.82rem" }}>{ev.event_type}</td>
                     <td style={{ color: "var(--text-secondary)" }}>{ev.username || "Anonymous"}</td>
                     <td style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>{ev.description}</td>
-                    <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>{new Date(ev.created_at).toLocaleString()}</td>
+                    <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>{formatDateTime(ev.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -232,7 +233,7 @@ export default function AuditLogsPage() {
                     <td>{a.session_risk_score}</td>
                     <td>{a.doc_sensitivity_score}</td>
                     <td style={{ color: "var(--text-secondary)", fontSize: "0.82rem" }}>"{a.query_text.slice(0, 60)}..."</td>
-                    <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>{new Date(a.created_at).toLocaleString()}</td>
+                    <td style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>{formatDateTime(a.created_at)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { formatDate } from "../utils/formatters";
 import {
   FileText,
   Upload,
@@ -213,7 +214,7 @@ export default function DocumentLibraryPage() {
                       {(doc.file_size / 1024).toFixed(1)} KB
                     </td>
                     <td style={{ color: "var(--text-secondary)" }}>
-                      {new Date(doc.created_at).toLocaleDateString()}
+                      {formatDate(doc.created_at)}
                     </td>
                     {isAdmin && (
                       <td>

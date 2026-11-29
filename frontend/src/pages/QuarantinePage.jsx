@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { api } from "../services/api";
+import { formatDateTime } from "../utils/formatters";
 import {
   AlertOctagon,
   CheckCircle,
@@ -111,7 +112,7 @@ export default function QuarantinePage() {
                       <div style={{ display: "flex", gap: "12px", fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "2px" }}>
                         <span>Size: {(doc.file_size / 1024).toFixed(1)} KB</span>
                         <span>•</span>
-                        <span>Flagged: {new Date(doc.created_at).toLocaleString()}</span>
+                        <span>Flagged: {formatDateTime(doc.created_at)}</span>
                         <span>•</span>
                         <span>Proposed Sensitivity: {doc.sensitivity_level}</span>
                       </div>

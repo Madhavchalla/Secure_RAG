@@ -1,6 +1,14 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, field_serializer
+
+
+def _to_utc_iso(dt: Optional[datetime]) -> Optional[str]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.isoformat()
 
 
 class AuditLogResponse(BaseModel):
@@ -15,6 +23,10 @@ class AuditLogResponse(BaseModel):
     details_json: Optional[str] = None
     created_at: datetime
 
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime, _info):
+        return _to_utc_iso(dt)
+
     class Config:
         from_attributes = True
 
@@ -28,6 +40,10 @@ class SecurityEventResponse(BaseModel):
     description: str
     metadata_json: Optional[str] = None
     created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime, _info):
+        return _to_utc_iso(dt)
 
     class Config:
         from_attributes = True
@@ -45,6 +61,10 @@ class RiskAssessmentResponse(BaseModel):
     decision: str
     reasons: str
     created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, dt: datetime, _info):
+        return _to_utc_iso(dt)
 
     class Config:
         from_attributes = True

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../services/api";
+import { formatDateTime } from "../utils/formatters";
 import {
   FileText,
   AlertOctagon,
@@ -221,7 +222,7 @@ export default function AdminDashboardPage() {
                       {ev.description}
                     </td>
                     <td style={{ color: "var(--text-muted)", fontSize: "0.8rem", whiteSpace: "nowrap" }}>
-                      {new Date(ev.created_at).toLocaleString()}
+                      {formatDateTime(ev.created_at)}
                     </td>
                   </tr>
                 ))

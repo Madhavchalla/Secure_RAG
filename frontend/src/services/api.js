@@ -83,6 +83,10 @@ export const api = {
       request(`/documents/${id}`, {
         method: "DELETE",
       }),
+    deleteAll: () =>
+      request("/documents/purge-all", {
+        method: "DELETE",
+      }),
     addPermission: (id, perm) =>
       request(`/documents/${id}/permissions`, {
         method: "POST",

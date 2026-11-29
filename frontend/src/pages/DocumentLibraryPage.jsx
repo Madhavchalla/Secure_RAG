@@ -26,6 +26,7 @@ export default function DocumentLibraryPage() {
   const [uploadSens, setUploadSens] = useState("LOW");
   const [uploadRole, setUploadRole] = useState("user");
   const [uploading, setUploading] = useState(false);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [feedback, setFeedback] = useState(null);
   const fileInputRef = useRef(null);
@@ -156,6 +157,24 @@ export default function DocumentLibraryPage() {
     }
   };
 
+  const handleDeleteAll = async () => {
+    if (documents.length === 0) return;
+    if (!window.confirm(`Are you sure you want to permanently remove ALL ${documents.length} documents, their physical files, and all ChromaDB vector embeddings?`)) {
+      return;
+    }
+    setDeletingAll(true);
+    setFeedback(null);
+    try {
+      const res = await api.documents.deleteAll();
+      setFeedback({ type: "success", message: res.message || "All documents and vectors purged successfully." });
+      fetchDocs();
+    } catch (err) {
+      setFeedback({ type: "error", message: err.message });
+    } finally {
+      setDeletingAll(false);
+    }
+  };
+
   const filteredDocs = documents.filter((doc) => {
     const matchesSearch = doc.filename.toLowerCase().includes(search.toLowerCase());
     const matchesSens = filterSens === "ALL" || doc.sensitivity_level === filterSens;
@@ -176,13 +195,26 @@ export default function DocumentLibraryPage() {
         </div>
 
         {isAdmin && (
-          <button
-            onClick={() => setShowUploadModal(true)}
-            className="btn btn-primary"
-          >
-            <Plus size={16} />
-            <span>Upload Document</span>
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            {documents.length > 0 && (
+              <button
+                onClick={handleDeleteAll}
+                disabled={deletingAll}
+                className="btn btn-secondary"
+                style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }}
+              >
+                <Trash2 size={16} />
+                <span>{deletingAll ? "Removing All..." : "Remove All"}</span>
+              </button>
+            )}
+            <button
+              onClick={() => setShowUploadModal(true)}
+              className="btn btn-primary"
+            >
+              <Plus size={16} />
+              <span>Upload Document</span>
+            </button>
+          </div>
         )}
       </div>
 

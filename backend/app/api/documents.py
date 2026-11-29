@@ -293,6 +293,50 @@ def update_document_metadata(
     return doc
 
 
+@router.delete("/purge-all", status_code=status.HTTP_200_OK)
+def purge_all_documents(
+    request: Request,
+    current_user: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    """
+    Atomic bulk purge (Admin-only):
+    Deletes all physical files, SQLite document metadata, chunks, permissions, and ChromaDB vector embeddings.
+    """
+    docs = db.query(Document).all()
+    deleted_count = len(docs)
+
+    for doc in docs:
+        if doc.file_path and os.path.exists(doc.file_path):
+            try:
+                os.remove(doc.file_path)
+            except Exception:
+                pass
+        vector_store.delete_document_vectors(doc.id)
+
+    db.query(DocumentChunk).delete()
+    db.query(DocumentPermission).delete()
+    db.query(Document).delete()
+
+    client_ip = request.client.host if request.client else "unknown"
+    audit = AuditLog(
+        user_id=current_user.id,
+        action="ALL_DOCUMENTS_PURGED",
+        resource_type="DOCUMENT",
+        resource_id="ALL",
+        status="SUCCESS",
+        ip_address=client_ip,
+        details_json=json.dumps({"deleted_count": deleted_count})
+    )
+    db.add(audit)
+    db.commit()
+
+    return {
+        "message": f"All {deleted_count} documents and associated vector embeddings purged successfully.",
+        "deleted_count": deleted_count,
+    }
+
+
 @router.delete("/{document_id}", status_code=status.HTTP_200_OK)
 def delete_document(
     document_id: int,

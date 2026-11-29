@@ -123,6 +123,46 @@ export default function Layout() {
               <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#059669", display: "inline-block" }}></span>
               Zero-Trust Enforcement Active
             </div>
+
+            <div style={{ height: "24px", width: "1px", background: "var(--border-light)" }}></div>
+
+            {/* Normal Top-Bar User Profile & Sign Out */}
+            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ background: "#f1f5f9", width: "32px", height: "32px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--border-light)" }}>
+                  <UserIcon size={16} color="var(--text-secondary)" />
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
+                  <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-main)" }}>
+                    {user?.username}
+                  </span>
+                  <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "capitalize" }}>
+                    {user?.role}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={handleLogout}
+                className="btn btn-secondary"
+                style={{
+                  padding: "6px 12px",
+                  fontSize: "0.8rem",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  color: "#dc2626",
+                  borderColor: "#fecaca",
+                  background: "#fff",
+                  fontWeight: 600,
+                  cursor: "pointer"
+                }}
+                title="Sign out of console"
+              >
+                <LogOut size={15} />
+                <span>Sign Out</span>
+              </button>
+            </div>
           </div>
         </header>
 

@@ -78,6 +78,9 @@ body {
   flex-direction: column;
   flex-shrink: 0;
   border-right: 1px solid var(--border-dark);
+  height: 100vh;
+  position: sticky;
+  top: 0;
 }
 
 .sidebar-header {
@@ -106,6 +109,7 @@ body {
   flex-direction: column;
   gap: 4px;
   flex: 1;
+  overflow-y: auto;
 }
 
 .nav-item {

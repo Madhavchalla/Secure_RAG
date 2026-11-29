@@ -22,10 +22,11 @@ export default function DocumentLibraryPage() {
   const [search, setSearch] = useState("");
   const [filterSens, setFilterSens] = useState("ALL");
   const [showUploadModal, setShowUploadModal] = useState(false);
-  const [uploadFile, setUploadFile] = useState(null);
+  const [uploadFiles, setUploadFiles] = useState([]);
   const [uploadSens, setUploadSens] = useState("LOW");
   const [uploadRole, setUploadRole] = useState("user");
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
   const [feedback, setFeedback] = useState(null);
 
   const fetchDocs = async () => {
@@ -45,36 +46,73 @@ export default function DocumentLibraryPage() {
 
   const handleUpload = async (e) => {
     e.preventDefault();
-    if (!uploadFile) return;
+    if (!uploadFiles || uploadFiles.length === 0) return;
 
     setUploading(true);
     setFeedback(null);
-    const formData = new FormData();
-    formData.append("file", uploadFile);
-    formData.append("sensitivity_level", uploadSens);
-    formData.append("assign_role", uploadRole);
 
-    try {
-      const res = await api.documents.upload(formData);
-      if (res.status === "QUARANTINED") {
+    const activeNames = [];
+    const quarantinedNames = [];
+    const failedErrors = [];
+
+    for (let i = 0; i < uploadFiles.length; i++) {
+      const file = uploadFiles[i];
+      setUploadProgress(`Ingesting ${i + 1} of ${uploadFiles.length}: ${file.name}...`);
+
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("sensitivity_level", uploadSens);
+      formData.append("assign_role", uploadRole);
+
+      try {
+        const res = await api.documents.upload(formData);
+        if (res.status === "QUARANTINED") {
+          quarantinedNames.push(res.filename);
+        } else {
+          activeNames.push(res.filename);
+        }
+      } catch (err) {
+        failedErrors.push(`${file.name} (${err.message})`);
+      }
+    }
+
+    if (uploadFiles.length === 1) {
+      if (failedErrors.length > 0) {
+        setFeedback({ type: "error", message: `Failed to upload ${failedErrors[0]}` });
+      } else if (quarantinedNames.length > 0) {
         setFeedback({
           type: "warning",
-          message: `Document '${res.filename}' was QUARANTINED due to detected security flags. Vectors were not indexed.`,
+          message: `Document '${quarantinedNames[0]}' was QUARANTINED due to detected security flags. Vectors were not indexed.`,
         });
       } else {
         setFeedback({
           type: "success",
-          message: `Document '${res.filename}' indexed successfully into ChromaDB!`,
+          message: `Document '${activeNames[0]}' indexed successfully into ChromaDB!`,
         });
       }
-      setShowUploadModal(false);
-      setUploadFile(null);
-      fetchDocs();
-    } catch (err) {
-      setFeedback({ type: "error", message: err.message });
-    } finally {
-      setUploading(false);
+    } else {
+      const parts = [];
+      if (activeNames.length > 0) parts.push(`${activeNames.length} indexed`);
+      if (quarantinedNames.length > 0) parts.push(`${quarantinedNames.length} quarantined (${quarantinedNames.join(", ")})`);
+      if (failedErrors.length > 0) parts.push(`${failedErrors.length} failed (${failedErrors.join("; ")})`);
+
+      const type = failedErrors.length > 0 && activeNames.length === 0
+        ? "error"
+        : quarantinedNames.length > 0 || failedErrors.length > 0
+          ? "warning"
+          : "success";
+
+      setFeedback({
+        type,
+        message: `Batch upload complete (${uploadFiles.length} files): ${parts.join(" | ")}.`,
+      });
     }
+
+    setShowUploadModal(false);
+    setUploadFiles([]);
+    setUploadProgress("");
+    setUploading(false);
+    fetchDocs();
   };
 
   const handleDelete = async (docId, filename) => {
@@ -255,15 +293,22 @@ export default function DocumentLibraryPage() {
             <form onSubmit={handleUpload} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)", marginBottom: "6px" }}>
-                  Select File (PDF, DOCX, TXT, MD)
+                  Select File(s) (PDF, DOCX, TXT, MD)
                 </label>
                 <input
                   type="file"
                   accept=".pdf,.docx,.txt,.md"
-                  onChange={(e) => setUploadFile(e.target.files[0])}
+                  multiple
+                  onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
                   required
                   style={{ fontSize: "0.85rem" }}
                 />
+                {uploadFiles.length > 0 && (
+                  <div style={{ marginTop: "8px", fontSize: "0.78rem", color: "var(--text-secondary)", background: "#f8fafc", padding: "8px 10px", borderRadius: "6px", border: "1px solid var(--border-light)", maxHeight: "100px", overflowY: "auto" }}>
+                    <strong>{uploadFiles.length} file{uploadFiles.length > 1 ? "s" : ""} selected:</strong>{" "}
+                    {uploadFiles.map((f) => f.name).join(", ")}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -303,7 +348,10 @@ export default function DocumentLibraryPage() {
               <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "12px" }}>
                 <button
                   type="button"
-                  onClick={() => setShowUploadModal(false)}
+                  onClick={() => {
+                    setShowUploadModal(false);
+                    setUploadFiles([]);
+                  }}
                   className="btn btn-secondary"
                   disabled={uploading}
                 >
@@ -312,9 +360,9 @@ export default function DocumentLibraryPage() {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={uploading || !uploadFile}
+                  disabled={uploading || uploadFiles.length === 0}
                 >
-                  {uploading ? "Ingesting & Scanning..." : "Upload & Index"}
+                  {uploading ? (uploadProgress || "Ingesting & Scanning...") : `Upload & Index${uploadFiles.length > 1 ? ` (${uploadFiles.length})` : ""}`}
                 </button>
               </div>
             </form>

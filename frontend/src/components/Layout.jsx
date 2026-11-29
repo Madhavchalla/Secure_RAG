@@ -87,7 +87,7 @@ export default function Layout() {
 
         <div className="sidebar-footer">
           <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-            <div style={{ background: "#334155", width: "32px", height: "32px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <div style={{ background: "#334155", width: "34px", height: "34px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
               <UserIcon size={16} color="#cbd5e1" />
             </div>
             <div style={{ minWidth: 0 }}>
@@ -101,10 +101,24 @@ export default function Layout() {
           </div>
           <button
             onClick={handleLogout}
-            style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer", padding: "6px" }}
-            title="Sign out"
+            style={{
+              background: "rgba(239, 68, 68, 0.12)",
+              border: "1px solid rgba(239, 68, 68, 0.25)",
+              color: "#f87171",
+              borderRadius: "6px",
+              padding: "6px 8px",
+              display: "flex",
+              alignItems: "center",
+              gap: "5px",
+              fontSize: "0.75rem",
+              fontWeight: 600,
+              cursor: "pointer",
+              flexShrink: 0,
+            }}
+            title="Sign out of your session"
           >
-            <LogOut size={16} />
+            <LogOut size={14} />
+            <span>Sign out</span>
           </button>
         </div>
       </aside>
@@ -122,46 +136,6 @@ export default function Layout() {
             <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "0.78rem", color: "#059669", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "4px 10px", borderRadius: "9999px", fontWeight: 600 }}>
               <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#059669", display: "inline-block" }}></span>
               Zero-Trust Enforcement Active
-            </div>
-
-            <div style={{ height: "24px", width: "1px", background: "var(--border-light)" }}></div>
-
-            {/* Normal Top-Bar User Profile & Sign Out */}
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                <div style={{ background: "#f1f5f9", width: "32px", height: "32px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid var(--border-light)" }}>
-                  <UserIcon size={16} color="var(--text-secondary)" />
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.2 }}>
-                  <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-main)" }}>
-                    {user?.username}
-                  </span>
-                  <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", textTransform: "capitalize" }}>
-                    {user?.role}
-                  </span>
-                </div>
-              </div>
-
-              <button
-                onClick={handleLogout}
-                className="btn btn-secondary"
-                style={{
-                  padding: "6px 12px",
-                  fontSize: "0.8rem",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  color: "#dc2626",
-                  borderColor: "#fecaca",
-                  background: "#fff",
-                  fontWeight: 600,
-                  cursor: "pointer"
-                }}
-                title="Sign out of console"
-              >
-                <LogOut size={15} />
-                <span>Sign Out</span>
-              </button>
             </div>
           </div>
         </header>

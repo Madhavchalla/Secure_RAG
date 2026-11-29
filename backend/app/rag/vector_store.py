@@ -1,4 +1,5 @@
 import os
+import re
 from typing import List, Dict, Any, Optional
 import chromadb
 from chromadb.utils import embedding_functions
@@ -68,26 +69,75 @@ class VectorStoreService:
         else:
             where_filter = {"doc_id": {"$in": authorized_doc_ids}}
 
-        # Perform semantic query with server-enforced filter
+        # 1. Semantic retrieval pool from ChromaDB
+        pool_size = min(max(top_k * 4, 20), 30)
         results = self.collection.query(
             query_texts=[query],
-            n_results=min(top_k, 10),
+            n_results=pool_size,
             where=where_filter,
             include=["documents", "metadatas", "distances"]
         )
 
-        candidates = []
-        if results and results["ids"] and len(results["ids"][0]) > 0:
-            count = len(results["ids"][0])
-            for i in range(count):
-                candidates.append({
-                    "chroma_id": results["ids"][0][i],
-                    "content": results["documents"][0][i],
-                    "metadata": results["metadatas"][0][i],
-                    "distance": results["distances"][0][i] if results.get("distances") else 0.0,
-                })
+        stop_words = {
+            "what", "about", "the", "and", "for", "with", "this", "that",
+            "from", "are", "was", "were", "how", "who", "when", "where",
+            "which", "does", "can", "you", "tell", "give", "show", "please",
+            "into", "have", "has", "had", "not", "but", "all", "any"
+        }
+        tokens = [
+            w for w in re.findall(r"[a-z0-9]+", query.lower())
+            if len(w) >= 3 and w not in stop_words
+        ]
 
-        return candidates
+        candidates_by_id: Dict[str, Dict[str, Any]] = {}
+
+        def _score_and_store(cid: str, content: str, meta: Dict[str, Any], dist: float):
+            filename_lower = str(meta.get("filename", "")).lower()
+            content_lower = content.lower()
+            filename_hits = sum(1 for t in tokens if t in filename_lower)
+            content_hits = sum(1 for t in tokens if t in content_lower)
+            adjusted_dist = dist - (0.35 * filename_hits) - (0.12 * content_hits)
+
+            existing = candidates_by_id.get(cid)
+            if existing is None or adjusted_dist < existing["_score"]:
+                candidates_by_id[cid] = {
+                    "chroma_id": cid,
+                    "content": content,
+                    "metadata": meta,
+                    "distance": dist,
+                    "_score": adjusted_dist,
+                }
+
+        if results and results["ids"] and len(results["ids"][0]) > 0:
+            for i in range(len(results["ids"][0])):
+                dist = results["distances"][0][i] if results.get("distances") else 0.5
+                _score_and_store(
+                    results["ids"][0][i],
+                    results["documents"][0][i],
+                    results["metadatas"][0][i],
+                    dist,
+                )
+
+        # 2. Keyword/filename hybrid rescue across authorized chunks
+        if tokens:
+            all_auth = self.collection.get(
+                where=where_filter,
+                include=["documents", "metadatas"]
+            )
+            if all_auth and all_auth.get("ids"):
+                for i, cid in enumerate(all_auth["ids"]):
+                    content = all_auth["documents"][i]
+                    meta = all_auth["metadatas"][i]
+                    filename_lower = str(meta.get("filename", "")).lower()
+                    content_lower = content.lower()
+                    if any(t in filename_lower or t in content_lower for t in tokens):
+                        _score_and_store(cid, content, meta, 0.8)
+
+        candidates = sorted(candidates_by_id.values(), key=lambda x: x["_score"])
+        for c in candidates:
+            c.pop("_score", None)
+
+        return candidates[:top_k]
 
     def delete_document_vectors(self, doc_id: int) -> int:
         """

@@ -85,7 +85,7 @@ class SecureRAGOrchestrator:
         raw_candidates = vector_store.search_authorized(
             query=query,
             authorized_doc_ids=authorized_doc_ids,
-            top_k=4
+            top_k=5
         )
 
         # ------------------------------------------------------------------
@@ -199,7 +199,7 @@ class SecureRAGOrchestrator:
 
         if is_restricted:
             # Under RESTRICT: Limit chunk count and mask PII
-            active_candidates = raw_candidates[:2]
+            active_candidates = raw_candidates[:3]
             sanitized_chunks = []
             for c in active_candidates:
                 masked_content, _ = pii_masker.mask(c["content"], mask_financial=True)

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { api } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { formatDate } from "../utils/formatters";
@@ -28,6 +28,34 @@ export default function DocumentLibraryPage() {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
   const [feedback, setFeedback] = useState(null);
+  const fileInputRef = useRef(null);
+
+  const handleFileSelect = (e) => {
+    const newFiles = Array.from(e.target.files || []);
+    if (newFiles.length === 0) return;
+    setUploadFiles((prev) => {
+      const existingKeys = new Set(prev.map((f) => `${f.name}_${f.size}`));
+      const uniqueNew = newFiles.filter((f) => !existingKeys.has(`${f.name}_${f.size}`));
+      return [...prev, ...uniqueNew];
+    });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleRemoveFile = (indexToRemove) => {
+    setUploadFiles((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const handleClearFiles = () => {
+    setUploadFiles([]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
 
   const fetchDocs = async () => {
     try {
@@ -296,17 +324,48 @@ export default function DocumentLibraryPage() {
                   Select File(s) (PDF, DOCX, TXT, MD)
                 </label>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   accept=".pdf,.docx,.txt,.md"
                   multiple
-                  onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-                  required
+                  onChange={handleFileSelect}
+                  disabled={uploading}
                   style={{ fontSize: "0.85rem" }}
                 />
                 {uploadFiles.length > 0 && (
-                  <div style={{ marginTop: "8px", fontSize: "0.78rem", color: "var(--text-secondary)", background: "#f8fafc", padding: "8px 10px", borderRadius: "6px", border: "1px solid var(--border-light)", maxHeight: "100px", overflowY: "auto" }}>
-                    <strong>{uploadFiles.length} file{uploadFiles.length > 1 ? "s" : ""} selected:</strong>{" "}
-                    {uploadFiles.map((f) => f.name).join(", ")}
+                  <div style={{ marginTop: "10px", fontSize: "0.78rem", color: "var(--text-secondary)", background: "#f8fafc", padding: "10px", borderRadius: "8px", border: "1px solid var(--border-light)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+                      <strong>{uploadFiles.length} file{uploadFiles.length > 1 ? "s" : ""} selected</strong>
+                      <button
+                        type="button"
+                        onClick={handleClearFiles}
+                        disabled={uploading}
+                        style={{ background: "none", border: "none", color: "#dc2626", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer", padding: "2px 4px" }}
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "4px", maxHeight: "120px", overflowY: "auto" }}>
+                      {uploadFiles.map((f, idx) => (
+                        <div
+                          key={`${f.name}_${f.size}`}
+                          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#ffffff", padding: "5px 8px", borderRadius: "6px", border: "1px solid var(--border-light)" }}
+                        >
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "80%" }}>
+                            {f.name} <span style={{ color: "var(--text-muted)" }}>({(f.size / 1024).toFixed(1)} KB)</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveFile(idx)}
+                            disabled={uploading}
+                            title={`Unselect ${f.name}`}
+                            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", display: "flex", alignItems: "center", padding: "2px" }}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
@@ -350,7 +409,7 @@ export default function DocumentLibraryPage() {
                   type="button"
                   onClick={() => {
                     setShowUploadModal(false);
-                    setUploadFiles([]);
+                    handleClearFiles();
                   }}
                   className="btn btn-secondary"
                   disabled={uploading}

@@ -47,6 +47,9 @@ export function AuthProvider({ children }) {
     } catch {}
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    Object.keys(sessionStorage)
+      .filter((k) => k.startsWith("ras_rag_chat_"))
+      .forEach((k) => sessionStorage.removeItem(k));
     setToken(null);
     setUser(null);
   };

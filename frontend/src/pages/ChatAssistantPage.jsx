@@ -12,29 +12,60 @@ import {
   ChevronUp,
   Sparkles,
   Lock,
+  Trash2,
 } from "lucide-react";
+
+const getInitialMessages = (username) => [
+  {
+    role: "assistant",
+    content: `Hello ${username || "there"}, I am your secure RAS-RAG assistant. I answer questions exclusively from authorized organizational documents while enforcing continuous risk monitoring and privacy protections.`,
+    decision: "ALLOW",
+    risk: {
+      final_risk_score: 0.0,
+      query_risk_score: 0.0,
+      session_risk_score: 0.0,
+      doc_sensitivity_score: 0.0,
+      reasons: ["Initial greeting session initialized."],
+    },
+    citations: [],
+  },
+];
 
 export default function ChatAssistantPage() {
   const { user } = useAuth();
-  const [messages, setMessages] = useState([
-    {
-      role: "assistant",
-      content: `Hello ${user?.username || "there"}, I am your secure RAS-RAG assistant. I answer questions exclusively from authorized organizational documents while enforcing continuous risk monitoring and privacy protections.`,
-      decision: "ALLOW",
-      risk: {
-        final_risk_score: 0.0,
-        query_risk_score: 0.0,
-        session_risk_score: 0.0,
-        doc_sensitivity_score: 0.0,
-        reasons: ["Initial greeting session initialized."],
-      },
-      citations: [],
-    },
-  ]);
+  const storageKey = `ras_rag_chat_${user?.username || "guest"}`;
+
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return getInitialMessages(user?.username);
+  });
   const [inputQuery, setInputQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [expandedCitationIdx, setExpandedCitationIdx] = useState(null);
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(messages));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [messages, storageKey]);
+
+  const handleClearChat = () => {
+    const fresh = getInitialMessages(user?.username);
+    setMessages(fresh);
+    setExpandedCitationIdx(null);
+    sessionStorage.removeItem(storageKey);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -237,6 +268,18 @@ export default function ChatAssistantPage() {
             <Send size={16} />
             <span>Send</span>
           </button>
+          {messages.length > 1 && (
+            <button
+              type="button"
+              onClick={handleClearChat}
+              disabled={loading}
+              className="btn btn-secondary"
+              style={{ padding: "9px 12px" }}
+              title="Clear chat history"
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
         </form>
       </div>
     </div>

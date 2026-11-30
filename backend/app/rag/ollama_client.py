@@ -26,14 +26,14 @@ class OllamaClient:
             "prompt": prompt,
             "stream": False,
             "options": {
-                "temperature": 0.2,
+                "temperature": 0.25,
                 "top_p": 0.9,
-                "num_predict": 350,
+                "num_predict": 550,
             }
         }
 
         try:
-            response = requests.post(api_url, json=payload, timeout=60)
+            response = requests.post(api_url, json=payload, timeout=180)
             if response.status_code == 200:
                 result = response.json()
                 return {
